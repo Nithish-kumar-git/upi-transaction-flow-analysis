@@ -29,6 +29,45 @@ The goal is to break down the full transaction lifecycle — from initiation to 
 
 ---
 
+## Transaction at a Glance
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Payer
+    participant PSP as Payer PSP (UPI app)
+    participant NPCI as NPCI UPI switch
+    participant PB as Payer's bank
+    participant BB as Payee's bank
+    actor Payee
+
+    Payer->>PSP: Enter VPA / scan QR
+    PSP->>NPCI: Resolve VPA
+    NPCI-->>PSP: Registered name
+    Payer->>PSP: Confirm name, amount, UPI PIN
+    PSP->>NPCI: Encrypted pay request
+    NPCI->>PB: Debit request
+    alt PIN, balance or limit check fails
+        PB-->>NPCI: Declined (no debit)
+        NPCI-->>PSP: Failed, safe to correct and retry
+    else Debit succeeds
+        PB-->>NPCI: Debit successful
+        NPCI->>BB: Credit instruction
+        alt Credit confirmed
+            BB-->>NPCI: Credit successful
+            NPCI-->>PSP: SUCCESS + UTR
+            BB-->>Payee: Credit SMS
+        else No credit response
+            NPCI-->>PSP: PENDING, do not retry
+            NPCI->>PB: Auto-reversal if credit never lands
+        end
+    end
+```
+
+The diagram condenses the 21 steps below, so its numbering is its own.
+
+---
+
 ## Process Flow — 4 Phases, 21 Steps
 
 ### Phase 1: Initiation
@@ -79,12 +118,12 @@ This section documents 7 failure scenarios identified during analysis. Each entr
 ### FS-01: Incorrect UPI PIN
 - **Risk Level:** Low — no money at risk
 - **Trigger:** Payer enters wrong UPI PIN
-- **Failure Point:** Phase 2 → Step 12 (Payer's Bank PIN validation)
+- **Failure Point:** Phase 3 → Step 12 (Payer's Bank PIN validation)
 - **Resolution Flow:**
-  1. Bank detects PIN mismatch; rejects with error code U16
+  1. Bank detects PIN mismatch; rejects with response code ZM (invalid PIN)
   2. NPCI returns failure to Payer PSP
   3. App shows: *"Incorrect UPI PIN. X attempts remaining."*
-  4. After 3 consecutive failures: PIN blocked for 24 hours
+  4. After 3 consecutive failures: PIN blocked for 24 hours; further attempts return Z6 (PIN tries exceeded)
   5. User must reset PIN via bank's official app
 - **Safe to Retry:** ✅ Yes (before 3rd attempt) | ❌ No (after 3rd — must reset first)
 - **Analyst Note:** No debit occurs at any point in this scenario. The debit step (Step 13) is never reached.
@@ -122,10 +161,10 @@ This section documents 7 failure scenarios identified during analysis. Each entr
 
 ### FS-04: Transaction Timeout
 - **Risk Level:** Medium
-- **Trigger:** Payer's Bank does not respond to NPCI within the 30-second processing window
+- **Trigger:** Payer's Bank does not respond to NPCI within the processing window (30 seconds when this study was modelled; NPCI cut Request Pay / Response Pay to 15 seconds from 16 June 2025)
 - **Failure Point:** Phase 3 → Step 12 (bank takes too long)
 - **Resolution Flow:**
-  1. NPCI's 30-second timeout window expires with no bank response
+  1. The timeout window expires with no bank response
   2. NPCI marks transaction as DEEMED / TIMED OUT
   3. NPCI triggers automatic reversal process
   4. App shows: *"Transaction timed out. Amount will be reversed if debited."*
@@ -142,7 +181,7 @@ This section documents 7 failure scenarios identified during analysis. Each entr
 - **Failure Point:** Phase 3 → Step 12 (balance check)
 - **Resolution Flow:**
   1. Bank validates PIN ✓; balance check fails
-  2. Bank rejects with error code U73
+  2. Bank rejects with response code Z9 (insufficient funds)
   3. App shows: *"Transaction declined — Insufficient balance"*
 - **Safe to Retry:** ✅ Yes — after adding funds or reducing amount
 - **Analyst Note:** No debit occurs. User can select a different linked account if available.
@@ -185,7 +224,7 @@ These are questions an RA would raise before system design begins.
 | Q2 | What is the maximum number of transactions allowed per day per user? |
 | Q3 | How many consecutive incorrect PIN attempts are allowed before lockout? |
 | Q4 | How long does the PIN lockout last? Can it be overridden by the bank? |
-| Q5 | What is the exact timeout window for bank response — is 30 seconds fixed or configurable? |
+| Q5 | What is the exact timeout window for bank response, and is it fixed or configurable? (NPCI reduced it from 30 to 15 seconds in June 2025.) |
 | Q6 | How long does NPCI wait before initiating auto-reversal for a pending transaction? |
 | Q7 | What is the SLA for refund in case of a failed/reversed transaction? |
 | Q8 | Can a user link more than one bank account to a single VPA? |
@@ -281,6 +320,13 @@ These are questions an RA would raise before system design begins.
 - Use case definition with alternate and exception flows
 - Test case design covering happy path, negative tests, and edge cases
 - System actor identification and responsibility mapping
+
+---
+
+## References
+
+- [UPI response codes (Cashfree)](https://www.cashfree.com/docs/payments/manage/payment-methods/upi-error-codes): ZM, Z6, Z9
+- [NPCI response-time changes, June 2025 (Angel One)](https://www.angelone.in/news/personal-finance/upi-gets-faster-npci-cuts-response-time-for-payments-status-checks-and-reversals)
 
 ---
 
