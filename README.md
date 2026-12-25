@@ -1,3 +1,5 @@
+![UPI Transaction Flow: 21 steps, and seven ways a payment can fail](docs/header.jpg)
+
 # UPI Transaction Flow — Requirements Analysis Case Study
 
 > **Domain:** FinTech / Digital Payments  
@@ -12,6 +14,10 @@
 This case study applies Requirements Analysis methodology to India's Unified Payments Interface (UPI) — the real-time interbank payment system operated by the National Payments Corporation of India (NPCI).
 
 The goal is to break down the full transaction lifecycle — from initiation to confirmation — into structured analyst deliverables, with a focus on **failure scenario identification and resolution flow documentation**.
+
+It is a written study, not software. There is also a [shorter web version](https://nithish-portfolio-seven.vercel.app/work/upi/).
+
+**Contents:** [Actors](#system-actors) · [Diagram](#transaction-at-a-glance) · [Process flow](#process-flow--4-phases-21-steps) · [Failure scenarios](#failure-scenario-analysis) · [Open questions](#questions--clarifications-15) · [Requirements](#software-requirements-selected) · [Use cases](#use-cases-summary) · [Test cases](#test-cases-summary--12-cases) · [Key terms](#key-concepts-documented) · [References](#references)
 
 ---
 
